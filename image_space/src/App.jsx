@@ -438,8 +438,10 @@ export default function App() {
   const [csvFilters, setCsvFilters] = useState({});  // { columnName: selectedValue | null }
   const [rangeFilters, setRangeFilters] = useState({}); // { columnName: [min, max] } for continuous columns
   const [showRangePanel, setShowRangePanel] = useState(false); // toggle range slider panel
-  const [noiseDisplay, setNoiseDisplay] = useState('hide'); // 'show' | 'hide'
-  const noiseDisplayRef = useRef('hide');
+  // Unclustered images (HDBSCAN noise) are shown by default, so the map never
+  // suggests more structure than the clustering found.
+  const [noiseDisplay, setNoiseDisplay] = useState('show'); // 'show' | 'hide'
+  const noiseDisplayRef = useRef('show');
   const [noiseSupport, setNoiseSupport] = useState({ hasNoise: false, rawCount: 0 });
   const [openFilter, setOpenFilter] = useState(null); // which dropdown is open
   const [filterSearch, setFilterSearch] = useState(''); // search text within open filter dropdown
@@ -1839,7 +1841,7 @@ export default function App() {
           ref={minimapRef}
           width={160}
           height={160}
-          className="absolute bottom-[72px] right-4 z-[40] rounded-lg border border-rp-hlMed shadow-rp-lg cursor-crosshair opacity-90 hover:opacity-100 transition-opacity w-[100px] h-[100px] md:w-[160px] md:h-[160px]"
+          className="absolute bottom-[128px] right-4 z-[40] rounded-lg border border-rp-hlMed shadow-rp-lg cursor-crosshair opacity-90 hover:opacity-100 transition-opacity w-[100px] h-[100px] md:w-[160px] md:h-[160px]"
           style={{ background: 'rgba(250,244,237,0.9)' }}
           onClick={(e) => {
             const md = minimapDataRef.current;
@@ -1878,12 +1880,12 @@ export default function App() {
                       <div className="w-10 h-2 rounded-full mb-3" style={{ backgroundColor: NOISE_COLOR }} />
                       <p className="text-xs font-bold text-rp-text">No clusters found</p>
                       <p className="text-[10px] text-rp-muted mt-1 leading-relaxed">
-                        HDBSCAN classified all {hotspots[0].count.toLocaleString()} images as noise.
+                        HDBSCAN left all {hotspots[0].count.toLocaleString()} images unclustered.
                       </p>
                     </div>
                   ) : hotspots.map((h, i) => {
                     const pct = stats.count > 0 ? ((h.count / stats.count) * 100) : 0;
-                    const label = h.isNoise ? 'Noise' : `Hotspot ${i + 1}`;
+                    const label = h.isNoise ? 'Unclustered' : `Hotspot ${i + 1}`;
                     const breakdown = h.isNoise ? null : clipLabelsRef.current?.[h.id];
                     const showBreakdown = breakdown && activeHotspot === h.id;
                     return (
@@ -1905,7 +1907,7 @@ export default function App() {
                           )}
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-bold text-rp-text leading-tight">{label}</p>
-                            <p className="text-[10px] text-rp-muted mt-0.5">{h.count.toLocaleString()} images{h.isNoise ? ' · HDBSCAN noise' : ''}</p>
+                            <p className="text-[10px] text-rp-muted mt-0.5">{h.count.toLocaleString()} images{h.isNoise ? ' · in no cluster' : ''}</p>
                             <div className="mt-1 h-1.5 bg-rp-hlMed rounded-full overflow-hidden">
                               <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: h.color }} />
                             </div>
@@ -2103,15 +2105,15 @@ export default function App() {
                   type="button"
                   onClick={() => changeNoiseDisplay(noiseDisplay === 'show' ? 'hide' : 'show')}
                   aria-pressed={noiseDisplay === 'hide'}
-                  aria-label={`${noiseDisplay === 'show' ? 'Hide' : 'Show'} HDBSCAN noise`}
-                  title={`${noiseDisplay === 'show' ? 'Hide' : 'Show'} HDBSCAN noise`}
+                  aria-label={`${noiseDisplay === 'show' ? 'Hide' : 'Show'} unclustered images`}
+                  title={`${noiseDisplay === 'show' ? 'Hide' : 'Show'} unclustered images`}
                   className={`pointer-events-auto cursor-pointer rp-card flex items-center gap-1.5 px-3 py-1.5 transition-all hover:shadow-rp-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rp-pine ${
                     noiseDisplay === 'hide' ? 'ring-1 ring-rp-pine/30' : ''
                   }`}
                 >
                   {noiseDisplay === 'hide' ? <EyeOff size={12} /> : <Eye size={12} />}
                   <span className="text-[11px] font-semibold text-rp-subtle">
-                    Noise: {noiseDisplay === 'hide' ? 'Hide' : 'Show'}
+                    Unclustered: {noiseDisplay === 'hide' ? 'Hidden' : 'Shown'}
                   </span>
                 </button>
               )}
@@ -2281,6 +2283,7 @@ export default function App() {
 
           <div className="flex justify-end items-end gap-3">
 
+          <div className="flex flex-col items-end gap-2">
           {/* Zoom controls */}
           <div className="pointer-events-auto flex items-center gap-1 rp-card px-2 py-1.5">
             <button onClick={() => handleZoom('out')} className="p-1.5 rounded hover:bg-rp-hlLow transition-colors text-rp-subtle">
@@ -2296,6 +2299,32 @@ export default function App() {
             <button onClick={handleFitAll} className="p-1.5 rounded hover:bg-rp-hlLow transition-colors text-rp-subtle" title="Fit all">
               <Maximize2 size={15} />
             </button>
+          </div>
+
+          {/* Clustered / unclustered counter: fixed totals for the whole collection */}
+          {!loading && stats.count > 0 && (() => {
+            const unclustered = noiseSupport.rawCount;
+            const clustered = stats.count - unclustered;
+            const unclusteredPct = Math.round((unclustered / stats.count) * 100);
+            const clusteredPct = 100 - unclusteredPct;
+            return (
+              <div
+                className="pointer-events-auto rp-card flex flex-col gap-1 px-3 py-1.5"
+                role="status"
+                title="HDBSCAN places every image either in a cluster or in no cluster. Counts are for the whole collection."
+              >
+                <div className="flex flex-wrap items-baseline justify-center gap-x-2 text-[10px] md:text-[11px] font-semibold text-rp-subtle">
+                  <span className="whitespace-nowrap"><span className="font-bold text-rp-text tabular-nums">{clustered.toLocaleString()}</span> clustered ({clusteredPct}%)</span>
+                  <span className="text-rp-muted" aria-hidden="true">·</span>
+                  <span className="whitespace-nowrap"><span className="font-bold text-rp-text tabular-nums">{unclustered.toLocaleString()}</span> unclustered ({unclusteredPct}%)</span>
+                </div>
+                <div className="flex h-1.5 w-full rounded-full overflow-hidden bg-rp-hlMed" aria-hidden="true">
+                  <div className="h-full bg-rp-pine" style={{ width: `${(clustered / stats.count) * 100}%` }} />
+                  <div className="h-full" style={{ width: `${(unclustered / stats.count) * 100}%`, backgroundColor: NOISE_COLOR }} />
+                </div>
+              </div>
+            );
+          })()}
           </div>
 
 
@@ -2396,7 +2425,7 @@ export default function App() {
                         .filter(([k]) => k !== 'id')
                         .map(([k, v]) => {
                           if (k === 'cluster' && String(v) === '-1') {
-                            return [k, 'Noise'];
+                            return [k, 'Unclustered'];
                           }
                           if (k === 'cluster' && v !== '' && v !== undefined && v !== null) {
                             return [k, `Hotspot ${hotspotNumber(v)}`];
@@ -2434,7 +2463,7 @@ export default function App() {
             const artist = meta?.artist;
             const cluster = meta?.cluster;
             const clusterLabel = String(cluster) === '-1'
-              ? 'Noise'
+              ? 'Unclustered'
               : (cluster !== undefined && cluster !== null && cluster !== '')
                 ? `Hotspot ${hotspotNumber(cluster)}`
                 : null;
@@ -2482,7 +2511,9 @@ export default function App() {
                   ['HDBSCAN min. cluster size', analysisConfig.hdbscan?.minClusterSize],
                   ['HDBSCAN min. samples', analysisConfig.hdbscan?.minSamples],
                   ['HDBSCAN selection', analysisConfig.hdbscan?.selectionMethod],
-                  ['Noise policy', analysisConfig.hdbscan?.noisePolicy === 'preserve-unassigned' ? 'Preserved as unassigned' : analysisConfig.hdbscan?.noisePolicy],
+                  ['Unclustered images', analysisConfig.hdbscan?.noisePolicy === 'preserve-unassigned'
+                    ? `${(analysisConfig.hdbscan?.noiseCount ?? noiseSupport.rawCount).toLocaleString()}, kept unclustered (not reassigned)`
+                    : analysisConfig.hdbscan?.noisePolicy],
                   ['Hotspot breakdown', analysisConfig.labels?.column ? `Top values of metadata column "${analysisConfig.labels.column}"` : 'None (no --label-column given)'],
                   ['Mixed below', analysisConfig.labels?.column ? `${Math.round((analysisConfig.labels.mixedThreshold ?? 0.5) * 100)}% of cluster` : null],
                 ].filter(([, value]) => value !== undefined && value !== null).map(([key, value]) => (
@@ -2551,7 +2582,8 @@ export default function App() {
               {[
                 ['Total Images', stats.count.toLocaleString()],
                 ['Clusters', hotspots.filter(h => !h.isNoise).length.toString()],
-                ['Noise', noiseSupport.rawCount.toLocaleString()],
+                ['Clustered images', (stats.count - noiseSupport.rawCount).toLocaleString()],
+                ['Unclustered images', noiseSupport.rawCount.toLocaleString()],
                 ['Atlas Textures', String(stats.atlasCount || '?')],
                 ['Thumbnail Size', `${thumbSizeRef.current}px`],
                 ['Current View', VIEW_MODES[viewMode]?.label || viewMode],

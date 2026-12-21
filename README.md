@@ -85,7 +85,7 @@ Upload that folder to any static web host, such as GitHub Pages, Netlify, or Clo
 
 - **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline.
 - **Hotspots:** the clusters, numbered by size. Click one to see only its images and, if you supplied a metadata column, what it holds.
-- **Noise:** images that fit no cluster are hidden at first. The Noise control shows them.
+- **Unclustered images:** images that fit no cluster are shown in an indigo tint, and a counter below the zoom controls gives the number of clustered and unclustered images in the whole collection. The Unclustered control hides or shows them.
 - **Detail panel:** click any image to see its information and the ten images most like it.
 - **Methods & Provenance** (book icon): the model and settings used to build the site.
 

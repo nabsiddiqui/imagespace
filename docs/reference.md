@@ -32,7 +32,7 @@ You can also see this list by running `imagespace --help`.
 | `--hdbscan-selection-method` | `leaf` | How HDBSCAN picks clusters: `leaf` or `eom` |
 | `--seed` | none | A number that makes the map and clusters come out the same every run (slower) |
 
-Images that fit no cluster are never forced into one. They stay unassigned, and the viewer's Noise control shows them.
+Images that fit no cluster (HDBSCAN's "noise") are never forced into one. The viewer shows them as unclustered, counts them in a counter below the zoom controls, and its Unclustered control hides or shows them.
 
 ## Image size and quality
 
