@@ -247,18 +247,26 @@ function computeLayout(allPoints, mode, visibleSet, thumbSize = THUMB_SIZE, nois
       break;
     }
     case 'timeline': {
-      // Sort by timestamp, arrange in columns top-to-bottom (vertical layout)
-      const sorted = [...points].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
+      // Dated images by year, top to bottom; images with no year (timestamp 0)
+      // go in a separate block below them.
+      const dated = points.filter(p => p.timestamp > 0).sort((a, b) => a.timestamp - b.timestamp);
+      const undated = points.filter(p => !(p.timestamp > 0));
       const rowHeight = thumbSize * 1.4;
       const colWidth = thumbSize * 1.4;
       const cols = Math.max(1, Math.ceil(Math.sqrt(n) / 2)); // fewer columns → taller layout
       const ox = -(cols * colWidth) / 2;
-      const rows = Math.ceil(n / cols);
-      const oy = -(rows * rowHeight) / 2;
-      for (let i = 0; i < sorted.length; i++) {
-        sorted[i].targetX = ox + (i % cols) * colWidth;
-        sorted[i].targetY = oy + Math.floor(i / cols) * rowHeight;
-      }
+      const datedRows = Math.ceil(dated.length / cols);
+      const undatedRows = Math.ceil(undated.length / cols);
+      const gapRows = datedRows && undatedRows ? Math.max(2, Math.round((datedRows + undatedRows) * 0.03)) : 0;
+      const oy = -((datedRows + gapRows + undatedRows) * rowHeight) / 2;
+      const place = (list, startRow) => {
+        for (let i = 0; i < list.length; i++) {
+          list[i].targetX = ox + (i % cols) * colWidth;
+          list[i].targetY = oy + (startRow + Math.floor(i / cols)) * rowHeight;
+        }
+      };
+      place(dated, 0);
+      place(undated, datedRows + gapRows);
       break;
     }
 
@@ -625,7 +633,7 @@ export default function App() {
         const xMin = sorted[0]?.targetX ?? 0;
         const xMax = sorted[sorted.length - 1]?.targetX ?? 0;
         timelineMapRef.current = { xMin, xMax, minTs, maxTs };
-        setTimeRange({ min: minTs, max: maxTs, current: null });
+        setTimeRange({ min: minTs, max: maxTs, current: null, undated: pts.length - timestamps.length });
         // Reset time filter slider to full range when data set changes
         setTimeFilter([0, 1000]);
         timeFilterRef.current = [0, 1000];
@@ -2221,6 +2229,11 @@ export default function App() {
                     : `${fmtDate(timeRange.min)} — ${fmtDate(timeRange.max)}`
                   }
                 </span>
+                {timeRange.undated > 0 && (
+                  <span className="text-[11px] text-rp-subtle">
+                    {timeRange.undated.toLocaleString()} {timeRange.undated === 1 ? 'image' : 'images'} with no year, shown last
+                  </span>
+                )}
                 {isSliderMoved && (
                   <button
                     onClick={() => { setTimeFilter([0, 1000]); timeFilterRef.current = [0, 1000]; }}

@@ -871,7 +871,8 @@ def extract_timestamps(images):
     import re
 
     timestamps = []
-    year_pattern = re.compile(r"(1[4-9]\d{2}|20[0-2]\d)")
+    # A year must stand alone: "202865" is an ID number, not the year 2028.
+    year_pattern = re.compile(r"(?<!\d)(1[4-9]\d{2}|20[0-2]\d)(?!\d)")
 
     for img_path in images:
         year = _get_exif_year(img_path)

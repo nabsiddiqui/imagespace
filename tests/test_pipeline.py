@@ -205,6 +205,16 @@ def test_discover_images_and_fingerprint_stable(ispace, sample_images, tmp_path)
     assert fp1 == fp2 and len(fp1) == 64
 
 
+def test_extract_timestamps_ignores_years_inside_longer_numbers(ispace, tmp_path):
+    names = [
+        "rembrandt_not_detected_220255.jpg",
+        "gustav-klimt_not_detected_191524-1918.jpg",
+        "nicholas-roerich_monhigan-fairytale-1922.jpg",
+        "untitled.jpg",
+    ]
+    assert ispace.extract_timestamps([tmp_path / n for n in names]) == [0, 1918, 1922, 0]
+
+
 def test_refresh_metadata_drops_legacy_display_cluster(ispace, tmp_path):
     path = tmp_path / "metadata.csv"
     path.write_text(

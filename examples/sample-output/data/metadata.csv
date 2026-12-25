@@ -158,7 +158,7 @@ id,filename,cluster,timestamp,dominant_color,brightness,complexity,edge_density,
 156,giovanni-boldini_lady-wearing-a-straw-bonnet-morning-promenade-1905.jpg,-1,1905,yellow,23.8,70.8,21.1,25.0,0.0,giovanni boldini,Impressionism,lady-wearing-a-straw-bonnet-morning-promenade-1905,1382,1806
 157,giovanni-boldini_place-clichy-1874.jpg,1,1874,gray,58.2,75.8,24.6,30.7,78.8,giovanni boldini,Realism,place-clichy-1874,2064,1382
 158,giovanni-boldini_the-black-sash-1905.jpg,8,1905,yellow,39.3,86.4,36.3,28.8,65.9,giovanni boldini,Realism,the-black-sash-1905,1382,2986
-159,grandma-moses_not_detected_251621.jpg,-1,1621,gray,69.4,91.6,51.2,64.8,0.0,grandma moses,Naive Art Primitivism,not_detected_251621,1760,1382
+159,grandma-moses_not_detected_251621.jpg,-1,,gray,69.4,91.6,51.2,64.8,0.0,grandma moses,Naive Art Primitivism,not_detected_251621,1760,1382
 160,gregoire-boonzaier_after-the-rain-cape-town.jpg,4,,yellow-green,70.9,78.5,22.9,27.9,91.1,gregoire boonzaier,Impressionism,after-the-rain-cape-town,2263,1382
 161,gustav-klimt_design-for-a-theater-curtain.jpg,6,,yellow,51.6,82.9,37.8,25.5,64.0,gustav klimt,Art Nouveau Modern,design-for-a-theater-curtain,1382,1751
 162,gustav-klimt_the-sunflower-1907.jpg,-1,1907,green,31.8,74.6,23.1,31.1,0.0,gustav klimt,Art Nouveau Modern,the-sunflower-1907,1382,1941

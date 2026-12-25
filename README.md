@@ -7,6 +7,18 @@ ImageSpace turns a folder of images into a website you can explore. It places si
 
 The website is an ordinary folder of files. It needs no database and no server-side code, so it can be put on any web host.
 
+![The similarity map of 49,585 WikiArt images, with the list of clusters on the left](assets/screenshots/overview.png)
+
+*Clustered and unclustered images together. The 27,471 images that fit no cluster (55%) are tinted indigo, and the counter at the bottom right gives both totals.*
+
+![The same map with the unclustered images hidden](assets/screenshots/clustered-only.png)
+
+*The same map with unclustered images hidden, which leaves the 22,114 clustered images (45%).*
+
+![A close-up of the images, with one image open in the detail panel](assets/screenshots/detail.png)
+
+*A close-up with one image opened to show its metadata and the ten images most like it. Clustered images keep their own colors, and unclustered images are indigo.*
+
 ## 1. Try the sample
 
 The repository includes a finished example made from 500 WikiArt images. You do not need to install ImageSpace to view it. You need only a web browser and Python 3.
@@ -83,11 +95,28 @@ Upload that folder to any static web host, such as GitHub Pages, Netlify, or Clo
 
 ## What you will see
 
-- **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline.
+- **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline. Timeline takes each year from the image's EXIF data or file name, and images with no year appear in a separate block at the end.
 - **Hotspots:** the clusters, numbered by size. Click one to see only its images and, if you supplied a metadata column, what it holds.
 - **Unclustered images:** images that fit no cluster are shown in an indigo tint, and a counter below the zoom controls gives the number of clustered and unclustered images in the whole collection. The Unclustered control hides or shows them.
 - **Detail panel:** click any image to see its information and the ten images most like it.
+- **Filters:** pick a value from a metadata column, such as one style, to highlight those images on the map.
 - **Methods & Provenance** (book icon): the model and settings used to build the site.
+
+![One cluster highlighted on the map, with its style breakdown on the left](assets/screenshots/cluster-breakdown.png)
+
+*A cluster and its breakdown. No style makes up half of this one, so the viewer marks it as mixed.*
+
+![Expressionist images highlighted across the map](assets/screenshots/style-filter.png)
+
+*A style filter. The 3,953 images labeled Expressionism are spread across the map instead of forming one group.*
+
+![The Timeline view, with undated images in a separate block below the dated ones](assets/screenshots/timeline.png)
+
+*The Timeline view, which orders images by year and does not use the model. Images with no year sit in their own block below.*
+
+![The Methods and Provenance panel](assets/screenshots/methods.png)
+
+*The Methods & Provenance panel, which records the model and settings behind the map.*
 
 ## Platform notes
 
