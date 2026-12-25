@@ -86,6 +86,15 @@ def test_compute_knn_excludes_self(ispace, embeddings):
     assert np.all(np.diff(dist, axis=1) >= -1e-6)  # sorted ascending
 
 
+def test_exact_knn_lists_self_first_despite_duplicates(ispace, embeddings):
+    doubled = np.vstack([embeddings, embeddings])
+    n = len(embeddings)
+    idx, dist = ispace.exact_knn(doubled, k=5)
+    assert np.array_equal(idx[:, 0], np.arange(2 * n))
+    assert np.array_equal(idx[:n, 1], np.arange(n, 2 * n))  # the duplicate comes next
+    assert np.allclose(dist[:, :2], 0, atol=1e-6)
+
+
 def test_compute_knn_uses_cosine_distance(ispace, embeddings):
     # Cosine distance is invariant to vector length; Euclidean is not.
     idx_a, dist_a = ispace.compute_knn(embeddings, k=5)
@@ -175,6 +184,18 @@ def test_manifest_v3_and_v2(ispace, tmp_path):
     assert m["version"] == 2 and m["bytesPerImage"] == 24
 
 
+def test_manifest_build_id_follows_the_data_files(ispace, tmp_path):
+    def build():
+        ispace.write_manifest(str(tmp_path), 1, 1)
+        return json.loads((tmp_path / "manifest.json").read_text())["build"]
+
+    (tmp_path / "data.bin").write_bytes(b"one")
+    first = build()
+    assert build() == first  # rewriting the manifest alone changes nothing
+    (tmp_path / "data.bin").write_bytes(b"two")
+    assert build() != first
+
+
 def test_neighbors_bin_roundtrip(ispace, tmp_path):
     idx = np.array([[1, 2], [0, 2], [0, 1]], dtype=np.uint32)
     dist = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]], dtype=np.float32)
@@ -186,14 +207,92 @@ def test_neighbors_bin_roundtrip(ispace, tmp_path):
 
 # ── Image-derived features (uses PIL, no network) ────────────
 def test_image_features_and_colors(ispace, sample_images):
-    feats = ispace.compute_image_features(sample_images, thumb_size=16)
+    _, small, _, _ = ispace.prepare_images(sample_images, thumb_size=16)
+    feats = ispace.compute_image_features(small)
     for key in ("brightness", "complexity", "edge_density"):
         arr = feats[key]
         assert len(arr) == len(sample_images)
         assert arr.min() >= 0.0 and arr.max() <= 100.0
-    colors = ispace.extract_dominant_colors(sample_images, thumb_size=16)
+    assert np.all(feats["edge_density"] == 0)  # solid colors have no edges
+    colors = ispace.extract_dominant_colors(small)
     assert len(colors) == len(sample_images)
     assert all(len(c) == 3 for c in colors)
+
+
+def test_prepare_images_reads_each_file_once_for_everything(ispace, tmp_path):
+    from PIL import Image
+
+    # A 40x20 photo, red on the left, stored sideways with an EXIF date.
+    upright = Image.new("RGB", (40, 20), (0, 0, 255))
+    upright.paste((255, 0, 0), (0, 0, 20, 20))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90 degrees clockwise to display
+    exif[0x8769] = {36867: "2019:05:04 10:00:00"}  # DateTimeOriginal
+    photo, broken = tmp_path / "photo.png", tmp_path / "broken.jpg"
+    upright.rotate(90, expand=True).save(photo, exif=exif)
+    broken.write_bytes(b"not an image")
+
+    seen = []
+
+    def embed(batch):
+        seen.append(batch.shape)
+        return batch.reshape(len(batch), -1)[:, :8] + 1.0
+
+    thumbs, small, years, embeddings = ispace.prepare_images([photo, broken], 16, embed)
+    assert seen == [(2, 3, 224, 224)]
+    assert np.allclose(np.linalg.norm(embeddings, axis=1), 1, atol=1e-5)
+    assert thumbs[0][8, 1].tolist() == [255, 0, 0] and thumbs[0][8, 14].tolist() == [0, 0, 255]
+    assert years == [2019, None]
+    assert np.all(thumbs[1] == 128) and np.all(small[1] == 0)  # unreadable: gray, no features
+    assert ispace.extract_timestamps([photo, broken], years) == [2019, 0]
+
+
+# ── Atlases ──────────────────────────────────────────────────
+def test_hilbert_order_keeps_neighbors_together(ispace):
+    side = 16
+    grid = np.array([(x, y) for x in range(side) for y in range(side)], dtype=float)
+    order = ispace.hilbert_order(grid)
+    assert sorted(order) == list(range(side * side))
+    steps = np.linalg.norm(np.diff(grid[order], axis=0), axis=1)
+    assert steps.max() == 1.0  # every step along the curve is to an adjacent cell
+
+
+def test_atlases_and_overview_hold_every_image(ispace, tmp_path):
+    from PIL import Image
+
+    n, cell = 10, 32
+    shades = np.linspace(0, 240, n).astype(np.uint8)
+    thumbs = np.broadcast_to(shades[:, None, None, None], (n, cell, cell, 3))
+    order = np.arange(n)[::-1]
+    placement, count = ispace.write_atlases(
+        thumbs, order, str(tmp_path), cell, images_per_atlas=4, atlas_size=64, quality=90
+    )
+    assert count == 3
+    sheets = [np.asarray(Image.open(tmp_path / f"atlas_{a}.webp").convert("RGB")) for a in range(count)]
+    assert sheets[2].shape == (32, 64, 3)  # the last atlas is cropped to what it holds
+    for i, (a, u, v) in enumerate(placement):
+        assert abs(int(sheets[a][v + 16, u + 16, 0]) - int(shades[i])) <= 3
+
+    overview = ispace.write_overview(thumbs, str(tmp_path))
+    assert overview == {"tile": 32, "columns": 4}
+    sheet = np.asarray(Image.open(tmp_path / "overview.webp").convert("RGB"))
+    assert sheet.shape == (96, 128, 3)
+    for i in range(n):
+        assert abs(int(sheet[i // 4 * 32 + 16, i % 4 * 32 + 16, 0]) - int(shades[i])) <= 3
+
+
+def test_relayout_reads_back_the_atlas_packing(ispace, tmp_path):
+    coords = np.zeros((3, 2), dtype=np.float32)
+    atlas = [(0, 0, 0), (0, 128, 0), (1, 0, 128)]
+    preview = [(0, 0, 0), (0, 64, 0), (1, 0, 64)]
+    ispace.write_binary_data(str(tmp_path), coords, coords, atlas, [0, -1, 1], preview)
+    ispace.write_manifest(str(tmp_path), 3, 2, preview_atlas_count=2,
+                          overview={"tile": 64, "columns": 2})
+    got_atlas, got_preview, overview = ispace.read_existing_atlases(tmp_path, 3)
+    assert got_atlas.tolist() == [list(a) for a in atlas]
+    assert got_preview.tolist() == [list(p) for p in preview]
+    assert overview == {"tile": 64, "columns": 2}
+    assert ispace.read_existing_atlases(tmp_path, 4) is None  # a different collection
 
 
 # ── Discovery + fingerprint + relayout refresh ───────────────
@@ -212,7 +311,10 @@ def test_extract_timestamps_ignores_years_inside_longer_numbers(ispace, tmp_path
         "nicholas-roerich_monhigan-fairytale-1922.jpg",
         "untitled.jpg",
     ]
-    assert ispace.extract_timestamps([tmp_path / n for n in names]) == [0, 1918, 1922, 0]
+    paths = [tmp_path / n for n in names]
+    assert ispace.extract_timestamps(paths, [None] * 4) == [0, 1918, 1922, 0]
+    # The file name wins over EXIF, which holds the scan date of an artwork.
+    assert ispace.extract_timestamps(paths, [2011] * 4) == [2011, 1918, 1922, 2011]
 
 
 def test_refresh_metadata_drops_legacy_display_cluster(ispace, tmp_path):

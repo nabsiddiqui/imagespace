@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -18,13 +16,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Override PixiJS inline pixel styles so main canvas always fills viewport */
-#pixi-canvas {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-
 @layer components {
   .rp-card {
     @apply bg-rp-surface border border-rp-hlHigh rounded-xl px-4 py-3 shadow-rp;
@@ -35,4 +26,41 @@ body {
            hover:shadow-rp-lg hover:-translate-y-0.5
            active:translate-y-0 active:shadow-none;
   }
+}
+
+/* Two overlaid range inputs: only the handles take the pointer. Browsers ignore a
+   rule containing another engine's selector, so each engine gets its own. */
+.dual-range { --handle: 12px; --handle-color: #286983; }
+.dual-range-big { --handle: 20px; --handle-color: #907aa9; }
+.dual-range input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.dual-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--handle);
+  height: var(--handle);
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--handle-color);
+  box-shadow: 0 2px 5px rgba(87, 82, 121, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dual-range input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--handle);
+  height: var(--handle);
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--handle-color);
+  box-shadow: 0 2px 5px rgba(87, 82, 121, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
 }

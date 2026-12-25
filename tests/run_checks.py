@@ -100,7 +100,7 @@ def validate_output(
     data = output / "data"
     required = [
         "analysis_config.json", "manifest.json", "data.bin",
-        "metadata.csv", "neighbors.bin",
+        "metadata.csv", "neighbors.bin", "overview.webp",
     ]
     for name in required:
         check((data / name).is_file(), f"{name} exists")
@@ -108,7 +108,7 @@ def validate_output(
     config = load_json(data / "analysis_config.json")
     manifest = load_json(data / "manifest.json")
     check(config["schemaVersion"] == 1, "provenance schema version is 1")
-    check(config["software"]["version"] == "1.4.0", "provenance software version is current")
+    check(config["software"]["version"] == "1.5.0", "provenance software version is current")
     check(config["corpus"]["imageCount"] == expected_count, "provenance image count matches fixture")
     check(len(config["corpus"]["fingerprint"]) == 64, "corpus fingerprint is recorded")
     check(config["embedding"]["modelId"] == "openai/clip-vit-base-patch32", "CLIP model id is recorded")
@@ -122,6 +122,7 @@ def validate_output(
     check(config["hdbscan"]["noisePolicy"] == "preserve-unassigned", "noise policy remains preserve-unassigned")
     check(config["labels"]["column"] == label_column, "label metadata column is recorded")
     check(manifest["provenance"] == config, "manifest embeds the complete provenance record")
+    check(manifest["overview"]["tile"] == 32, "manifest describes the overview sheet")
 
     with (data / "metadata.csv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))

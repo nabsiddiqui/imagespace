@@ -95,11 +95,14 @@ Upload that folder to any static web host, such as GitHub Pages, Netlify, or Clo
 
 ## What you will see
 
-- **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline. Timeline takes each year from the image's EXIF data or file name, and images with no year appear in a separate block at the end.
+- **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline. Timeline takes each year from the image's file name or, failing that, its EXIF data, and images with no year appear in a separate block at the end.
 - **Hotspots:** the clusters, numbered by size. Click one to see only its images and, if you supplied a metadata column, what it holds.
 - **Unclustered images:** images that fit no cluster are shown in an indigo tint, and a counter below the zoom controls gives the number of clustered and unclustered images in the whole collection. The Unclustered control hides or shows them.
 - **Detail panel:** click any image to see its information and the ten images most like it.
 - **Filters:** pick a value from a metadata column, such as one style, to highlight those images on the map.
+- **Links:** the page address records your view, filters, open image, and place on the map. Copy it to share exactly what you see.
+- **Download** (arrow icon): saves a CSV of the images that pass the current filters.
+- **Keyboard:** 1 to 5 switch views, the left and right arrows step through an open image's similar images, and Esc closes the panel.
 - **Methods & Provenance** (book icon): the model and settings used to build the site.
 
 ![One cluster highlighted on the map, with its style breakdown on the left](assets/screenshots/cluster-breakdown.png)
@@ -120,10 +123,10 @@ Upload that folder to any static web host, such as GitHub Pages, Netlify, or Clo
 
 ## Platform notes
 
-- **Mac with Apple Silicon:** the graphics processor is used automatically.
+- **Mac with Apple Silicon:** the graphics processor is used automatically for collections of 2,000 images or more. Smaller ones finish sooner without it.
 - **Windows or Linux with an NVIDIA card:** install the CUDA versions of PyTorch and `onnxruntime-gpu` to use it.
 - **No graphics processor:** everything works, but reading the images takes longer.
-- **Browser:** use a current version of Chrome, Edge, Firefox, or Safari. Phones show lower-resolution images to save memory.
+- **Browser:** use a current version of Chrome, Edge, Firefox, or Safari, on a computer or a phone.
 
 ## Troubleshooting
 

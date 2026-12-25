@@ -39,9 +39,9 @@ Images that fit no cluster (HDBSCAN's "noise") are never forced into one. The vi
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | `--thumb-size` | 128 | Thumbnail size in pixels |
-| `--atlas-size` | 4096 | Size of the image sheets the viewer loads |
+| `--atlas-size` | 2048 | Size in pixels of the image sheets the viewer loads as you zoom in |
 | `--quality` | 60 | Thumbnail quality (1–100) |
-| `--no-hd` | off | Skip the low-resolution previews that make the site load faster |
+| `--no-hd` | off | Skip the low-resolution previews that make zooming in faster |
 | `--preview-quality` | 40 | Quality of those previews |
 
 ## Faster reruns
