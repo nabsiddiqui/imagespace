@@ -102,15 +102,14 @@ export function arrange(view, points, mask, size, previous) {
   const columns = Math.max(1, Math.ceil(Math.sqrt(n)));
   if (view === 'color' && points.hue) {
     // Hue runs left to right and lightness top to bottom. Near-gray images have no
-    // meaningful hue, so they get their own block on the left.
+    // meaningful hue, so they come first, on the left.
     const { hue, light, chroma } = points;
     const step = size * 1.1; // closer together, so the colors read as one picture
     const rows = Math.ceil(n / columns);
     const grays = ids.filter(i => chroma[i] < MIN_CHROMA);
     const colors = ids.filter(i => chroma[i] >= MIN_CHROMA).sort((a, b) => hue[a] - hue[b]);
     const grayColumns = Math.ceil(grays.length / rows), colorColumns = Math.ceil(colors.length / rows);
-    const gap = grays.length && colors.length ? Math.max(1, Math.round(columns * 0.02)) : 0;
-    const left = -((grayColumns + gap + colorColumns) * step) / 2, top = -(rows * step) / 2;
+    const left = -((grayColumns + colorColumns) * step) / 2, top = -(rows * step) / 2;
     const fill = (list, width, firstColumn, across) => {
       list.sort((a, b) => light[b] - light[a]);
       for (let row = 0; row * width < list.length; row++) {
@@ -121,12 +120,17 @@ export function arrange(view, points, mask, size, previous) {
         });
       }
     };
-    if (grays.length) fill(grays, grayColumns, 0, chroma);
+    if (grays.length) {
+      fill(grays, grayColumns, 0, chroma);
+      // Push a short last row against the colors, so no hole opens between them.
+      const short = grays.length % grayColumns;
+      if (short) for (const id of grays.slice(-short)) targets[id * 2] += (grayColumns - short) * step;
+    }
     // Bands a few columns wide keep the light-to-dark change smooth.
     const band = Math.max(1, Math.round(columns / 25));
     for (let c = 0; c < colorColumns; c += band) {
       const width = Math.min(band, colorColumns - c);
-      fill(colors.slice(c * rows, (c + width) * rows), width, grayColumns + gap + c, hue);
+      fill(colors.slice(c * rows, (c + width) * rows), width, grayColumns + c, hue);
     }
     return targets;
   }
