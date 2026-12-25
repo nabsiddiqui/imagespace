@@ -58,6 +58,17 @@ export function mapOrder({ count, cluster, mapX, mapY }, clusters) {
   return Uint32Array.from(keys, key => key % SLOTS);
 }
 
+/* The nearly square grid that `n` images fill with the fewest empty places. */
+function fullestGrid(n) {
+  const root = Math.sqrt(n);
+  let best = null;
+  for (let columns = Math.max(1, Math.floor(root * 0.92)); columns <= Math.ceil(root * 1.08); columns++) {
+    const rows = Math.ceil(n / columns), empty = columns * rows - n;
+    if (!best || empty < best.empty) best = { columns, rows, empty };
+  }
+  return best ?? { columns: 1, rows: 0 };
+}
+
 /* Arrange images for a view. `mask` marks the images that pass the filters (null
    = all). In grid-like views the rest stay where they were, because they are hidden. */
 export function arrange(view, points, mask, size, previous) {
@@ -105,11 +116,16 @@ export function arrange(view, points, mask, size, previous) {
     // meaningful hue, so they come first, on the left.
     const { hue, light, chroma } = points;
     const step = size * 1.1; // closer together, so the colors read as one picture
-    const rows = Math.ceil(n / columns);
-    const grays = ids.filter(i => chroma[i] < MIN_CHROMA);
-    const colors = ids.filter(i => chroma[i] >= MIN_CHROMA).sort((a, b) => hue[a] - hue[b]);
-    const grayColumns = Math.ceil(grays.length / rows), colorColumns = Math.ceil(colors.length / rows);
-    const left = -((grayColumns + colorColumns) * step) / 2, top = -(rows * step) / 2;
+    const { columns, rows } = fullestGrid(n);
+    const short = columns * rows - n; // the last few columns are one image shorter
+    const before = (column) => column * rows - Math.max(0, column - (columns - short)); // images left of a column
+    // Grays take whole columns, so the block stays a rectangle.
+    ids.sort((a, b) => chroma[a] - chroma[b]);
+    const grayCount = ids.filter(i => chroma[i] < MIN_CHROMA).length;
+    const grayColumns = Math.min(columns, Math.round(grayCount / rows));
+    const grays = ids.slice(0, before(grayColumns));
+    const colors = ids.slice(grays.length).sort((a, b) => hue[a] - hue[b]);
+    const left = -(columns * step) / 2, top = -(rows * step) / 2;
     const fill = (list, width, firstColumn, across) => {
       list.sort((a, b) => light[b] - light[a]);
       for (let row = 0; row * width < list.length; row++) {
@@ -120,17 +136,12 @@ export function arrange(view, points, mask, size, previous) {
         });
       }
     };
-    if (grays.length) {
-      fill(grays, grayColumns, 0, chroma);
-      // Push a short last row against the colors, so no hole opens between them.
-      const short = grays.length % grayColumns;
-      if (short) for (const id of grays.slice(-short)) targets[id * 2] += (grayColumns - short) * step;
-    }
+    if (grayColumns) fill(grays, grayColumns, 0, chroma);
     // Bands a few columns wide keep the light-to-dark change smooth.
     const band = Math.max(1, Math.round(columns / 25));
-    for (let c = 0; c < colorColumns; c += band) {
-      const width = Math.min(band, colorColumns - c);
-      fill(colors.slice(c * rows, (c + width) * rows), width, grayColumns + c, hue);
+    for (let c = grayColumns; c < columns; c += band) {
+      const width = Math.min(band, columns - c);
+      fill(colors.slice(before(c) - grays.length, before(c + width) - grays.length), width, c, hue);
     }
     return targets;
   }
