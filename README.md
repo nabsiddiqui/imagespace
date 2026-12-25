@@ -97,7 +97,7 @@ Upload that folder to any static web host, such as GitHub Pages, Netlify, or Clo
 
 - **Five views** of the same images: the similarity map (UMAP), the map with overlaps removed (Snap), and Grid, Color, and Timeline. Timeline takes each year from the image's file name or, failing that, its EXIF data, and images with no year appear in a separate block at the end.
 - **Hotspots:** the clusters, numbered by size. Click one to see only its images and, if you supplied a metadata column, what it holds.
-- **Unclustered images:** images that fit no cluster are shown in an indigo tint, and a counter below the zoom controls gives the number of clustered and unclustered images in the whole collection. The Unclustered control hides or shows them.
+- **Unclustered images:** images that fit no cluster are shown in an indigo tint (except in Color, where every image keeps its own colors), and a counter below the zoom controls gives the number of clustered and unclustered images in the whole collection. The Unclustered control hides or shows them.
 - **Detail panel:** click any image to see its information and the ten images most like it.
 - **Filters:** pick a value from a metadata column, such as one style, to highlight those images on the map.
 - **Links:** the page address records your view, filters, open image, and place on the map. Copy it to share exactly what you see.

@@ -31,6 +31,7 @@ export default function App() {
   const [progress, setProgress] = useState(0); // overview loading, 1 = done
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null);
+  const [loaded, setLoaded] = useState(false); // everything that can affect the layout has arrived
   const [neighborsOf, setNeighborsOf] = useState(null);
 
   const [view, setView] = useState(start.view ?? 'tsne');
@@ -86,6 +87,7 @@ export default function App() {
       if (cancelled) return;
       if (metadata?.text.timestamp) points.year = Int32Array.from(metadata.text.timestamp, t => parseInt(t) || 0);
       setMeta(metadata);
+      setLoaded(true);
       const neighbors = await loadNeighbors();
       if (!cancelled) setNeighborsOf(() => neighbors);
     })().catch((err) => {
@@ -118,12 +120,14 @@ export default function App() {
   const pending = (view === 'color' && progress < 1) || (view === 'timeline' && !meta);
   const layoutMask = isMapView(view) ? null : mask; // in map views a filter moves nothing
   const arranged = useRef(false);
+  const linked = useRef(start.at); // camera from a shared link, held until everything has loaded
 
   const yearFilter = view === 'timeline' ? years : null;
   useEffect(() => {
     if (!engine) return;
     const { alpha, grey } = appearance(view, engine.points, mask, hideNoise, yearFilter);
-    engine.cloud.setAppearance(alpha, grey);
+    // The Color view is about the images' own colors, so nothing is tinted there.
+    engine.cloud.setAppearance(alpha, grey, view !== 'color');
   }, [engine, view, mask, hideNoise, yearFilter]);
 
   useEffect(() => {
@@ -137,8 +141,9 @@ export default function App() {
     arranged.current = true;
     cloud.setLayout({ targets, order }, !first);
     cloud.fit(first ? 0 : MOVE_MS);
-    if (first && start.at) cloud.moveTo(start.at);
+    if (linked.current && view === (start.view ?? 'tsne')) cloud.moveTo(linked.current);
   }, [engine, view, layoutMask, pending]);
+  useEffect(() => { if (loaded) linked.current = null; }, [loaded]); // must follow the effect above
 
   /* ── Selection ── */
   const trail = useRef({ ids: [], index: 0 }); // images the arrow keys step through

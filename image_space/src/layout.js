@@ -7,6 +7,9 @@ const CLUSTER_COLORS = [
   '#d7827e', '#569f84', '#9893a5', '#c4a7e7', '#797593',
 ];
 
+// Below this OKLab chroma an image reads as gray.
+const MIN_CHROMA = 0.02;
+
 /* In these views images keep their place, so filters dim instead of rearranging. */
 export const isMapView = (view) => view === 'tsne' || view === 'snap';
 
@@ -93,11 +96,37 @@ export function arrange(view, points, mask, size, previous) {
     return targets;
   }
 
-  if (view === 'color' && points.hue) {
-    const { hue, light } = points;
-    ids.sort((a, b) => hue[a] - hue[b] || light[a] - light[b]);
-  }
   const columns = Math.max(1, Math.ceil(Math.sqrt(n)));
+  if (view === 'color' && points.hue) {
+    // Hue runs left to right and lightness top to bottom. Near-gray images have no
+    // meaningful hue, so they get their own block on the left.
+    const { hue, light, chroma } = points;
+    const step = size * 1.1; // closer together, so the colors read as one picture
+    const rows = Math.ceil(n / columns);
+    const grays = ids.filter(i => chroma[i] < MIN_CHROMA);
+    const colors = ids.filter(i => chroma[i] >= MIN_CHROMA).sort((a, b) => hue[a] - hue[b]);
+    const grayColumns = Math.ceil(grays.length / rows), colorColumns = Math.ceil(colors.length / rows);
+    const gap = grays.length && colors.length ? Math.max(1, Math.round(columns * 0.02)) : 0;
+    const left = -((grayColumns + gap + colorColumns) * step) / 2, top = -(rows * step) / 2;
+    const fill = (list, width, firstColumn, across) => {
+      list.sort((a, b) => light[b] - light[a]);
+      for (let row = 0; row * width < list.length; row++) {
+        const line = list.slice(row * width, (row + 1) * width).sort((a, b) => across[a] - across[b]);
+        line.forEach((id, i) => {
+          targets[id * 2] = left + (firstColumn + i) * step;
+          targets[id * 2 + 1] = top + row * step;
+        });
+      }
+    };
+    if (grays.length) fill(grays, grayColumns, 0, chroma);
+    // Bands a few columns wide keep the light-to-dark change smooth.
+    const band = Math.max(1, Math.round(columns / 25));
+    for (let c = 0; c < colorColumns; c += band) {
+      const width = Math.min(band, colorColumns - c);
+      fill(colors.slice(c * rows, (c + width) * rows), width, grayColumns + gap + c, hue);
+    }
+    return targets;
+  }
   place(ids, columns, 0, Math.ceil(n / columns));
   return targets;
 }
@@ -152,18 +181,24 @@ export function appearance(view, points, mask, hideNoise, years) {
   return { alpha, grey };
 }
 
-/* Hue and lightness per image from mean RGBA bytes, for the Color view. */
+/* Hue, lightness, and chroma (color strength) per image from mean RGBA bytes, for
+   the Color view. They are measured in OKLab, which follows how colors look. */
 export function colorKeys(rgba, count) {
-  const hue = new Float32Array(count), light = new Float32Array(count);
+  const hue = new Float32Array(count), light = new Float32Array(count), chroma = new Float32Array(count);
+  const linear = Float32Array.from({ length: 256 }, (_, v) => (
+    v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
+  ));
   for (let i = 0; i < count; i++) {
-    const r = rgba[i * 4] / 255, g = rgba[i * 4 + 1] / 255, b = rgba[i * 4 + 2] / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-    light[i] = (max + min) / 2;
-    if (d) {
-      if (max === r) hue[i] = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-      else if (max === g) hue[i] = ((b - r) / d + 2) / 6;
-      else hue[i] = ((r - g) / d + 4) / 6;
-    }
+    const r = linear[rgba[i * 4]], g = linear[rgba[i * 4 + 1]], b = linear[rgba[i * 4 + 2]];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const x = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    const y = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    light[i] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    chroma[i] = Math.hypot(x, y);
+    // Start the wheel at pink, so that reds stay together on one side.
+    hue[i] = (Math.atan2(y, x) / (2 * Math.PI) + 1.06) % 1;
   }
-  return { hue, light };
+  return { hue, light, chroma };
 }

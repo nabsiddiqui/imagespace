@@ -42,7 +42,8 @@ void main() {
   bool mark = uMark.x > 0.0;
   if (s.r == 0u && !mark) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float px = mark ? max(uSize * uZoom * uMark.x, uMark.y) : max(uSize * uZoom, 1.0);
-  vec2 corner = (vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5) * (px + uMark.z * 2.0);
+  float margin = mark ? uMark.z : 0.5; // half a pixel of room for smooth edges
+  vec2 corner = (vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5) * (px + margin * 2.0);
   vec2 screen = (mix(p.xy, p.zw, uT) - uCenter) * uZoom + corner;
   gl_Position = vec4(screen / (uView * 0.5) * vec2(1.0, -1.0), 0.0, 1.0);
   vAt = corner / px + 0.5;
@@ -62,6 +63,7 @@ precision highp int;
 uniform sampler2D uOverview, uPool1, uPool2;
 uniform vec3 uRing;
 uniform bool uReady;
+uniform vec3 uMark;
 in vec2 vAt;
 flat in vec3 vTile;
 flat in float vRatio;
@@ -76,9 +78,18 @@ vec3 tap(vec2 at) {
     : textureLod(uPool2, p / vec2(textureSize(uPool2, 0)), 0.0).rgb;
 }
 void main() {
-  if (any(lessThan(vAt, vec2(0.0))) || any(greaterThan(vAt, vec2(1.0)))) {
-    color = vec4(uRing, 1.0);
-    return;
+  float alpha = vAlpha;
+  if (uMark.x > 0.0) {
+    if (any(lessThan(vAt, vec2(0.0))) || any(greaterThan(vAt, vec2(1.0)))) {
+      color = vec4(uRing, 1.0);
+      return;
+    }
+  } else {
+    // Edge pixels are drawn by how much of them the image covers. Without this,
+    // grids of tiny images show a plaid pattern of uneven gaps.
+    vec2 inside = (0.5 - abs(vAt - 0.5)) * vTile.z / vRatio;
+    vec2 cover = clamp(inside + 0.5, 0.0, 1.0);
+    alpha *= cover.x * cover.y;
   }
   vec3 c = vec3(0.86, 0.84, 0.82);
   if (vLevel > 0) {
@@ -98,7 +109,7 @@ void main() {
     c = mix(vec3(0.165, 0.153, 0.247), vec3(0.769, 0.655, 0.906), dot(c, vec3(0.299, 0.587, 0.114)));
   }
   if ((vFlags & ${GREY}) != 0) c *= 0.8;
-  color = vec4(c * vAlpha, vAlpha);
+  color = vec4(c * alpha, alpha);
 }`;
 
 const easeOut = (t) => 1 - Math.pow(1 - t, 4);
@@ -188,6 +199,7 @@ export class ImageCloud {
     this.targets = new Float32Array(count * 2);
     this.alpha = new Uint8Array(count).fill(255);
     this.grey = new Uint8Array(count);
+    this.tint = true;
     this.rank = new Uint32Array(count);
     this.hovered = -1;
     this.selected = -1;
@@ -294,10 +306,12 @@ export class ImageCloud {
     this.#scheduleStream();
   }
 
-  /* Per-image visibility: alpha 0-255 and a greyed-out flag. */
-  setAppearance(alpha, grey) {
+  /* Per-image visibility: alpha 0-255 and a greyed-out flag. `tint` colors the
+     unclustered images indigo. */
+  setAppearance(alpha, grey, tint) {
     this.alpha = alpha;
     this.grey = grey;
+    this.tint = tint;
     this.stateDirty = true;
     this.invalidate();
     this.#scheduleStream();
@@ -713,13 +727,13 @@ export class ImageCloud {
   }
 
   #uploadState() {
-    const { gl, state, alpha, grey, noise, count, wanted } = this;
+    const { gl, state, alpha, grey, noise, tint, count, wanted } = this;
     const [pool1, pool2] = this.pools;
     const slots1 = pool1?.slotOf, slots2 = pool2?.slotOf;
     const put = (i, level, slot) => {
       const o = i * 4;
       state[o] = alpha[i];
-      state[o + 1] = (noise[i] ? NOISE : 0) | (grey[i] ? GREY : 0) | (level << 2);
+      state[o + 1] = (tint && noise[i] ? NOISE : 0) | (grey[i] ? GREY : 0) | (level << 2);
       state[o + 2] = slot & 255;
       state[o + 3] = slot >> 8;
     };
