@@ -7,8 +7,11 @@ const CLUSTER_COLORS = [
   '#d7827e', '#569f84', '#9893a5', '#c4a7e7', '#797593',
 ];
 
-// Below this OKLab chroma an image reads as gray.
-const MIN_CHROMA = 0.02;
+// Images are compared by color at this many pixels per side.
+export const COLOR_SAMPLES = 4;
+// An image reads as gray when even its most colorful quarter is below this OKLab chroma.
+const MIN_CHROMA = 0.025;
+const HUE_BINS = 24;
 
 /* In these views images keep their place, so filters dim instead of rearranging. */
 export const isMapView = (view) => view === 'tsne' || view === 'snap';
@@ -181,24 +184,48 @@ export function appearance(view, points, mask, hideNoise, years) {
   return { alpha, grey };
 }
 
-/* Hue, lightness, and chroma (color strength) per image from mean RGBA bytes, for
-   the Color view. They are measured in OKLab, which follows how colors look. */
-export function colorKeys(rgba, count) {
+/* Hue, lightness, and chroma (color strength) per image, for the Color view, from
+   COLOR_SAMPLES x COLOR_SAMPLES pixels each. The hue is the one that covers the most
+   ground, weighted by strength. Averaging the whole image instead would turn a
+   painting in orange and blue gray. Measured in OKLab, which follows how colors look. */
+export function colorKeys(rgba, count, columns) {
   const hue = new Float32Array(count), light = new Float32Array(count), chroma = new Float32Array(count);
   const linear = Float32Array.from({ length: 256 }, (_, v) => (
     v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
   ));
+  const side = COLOR_SAMPLES, samples = side * side, strongest = samples / 4;
+  const strengths = new Float32Array(samples);
+  // Per hue bin: total strength and the sum of the color vectors in it.
+  const weight = new Float32Array(HUE_BINS), sumX = new Float32Array(HUE_BINS), sumY = new Float32Array(HUE_BINS);
+  const turn = (x, y) => (Math.atan2(y, x) / (2 * Math.PI) + 1) % 1;
   for (let i = 0; i < count; i++) {
-    const r = linear[rgba[i * 4]], g = linear[rgba[i * 4 + 1]], b = linear[rgba[i * 4 + 2]];
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    const x = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
-    const y = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-    light[i] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
-    chroma[i] = Math.hypot(x, y);
+    weight.fill(0); sumX.fill(0); sumY.fill(0);
+    const corner = (Math.floor(i / columns) * side * columns + (i % columns)) * side;
+    for (let k = 0; k < samples; k++) {
+      const p = (corner + Math.floor(k / side) * columns * side + (k % side)) * 4;
+      const r = linear[rgba[p]], g = linear[rgba[p + 1]], b = linear[rgba[p + 2]];
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      const x = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      const y = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      light[i] += (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s) / samples;
+      strengths[k] = Math.sqrt(x * x + y * y);
+      const bin = Math.floor(turn(x, y) * HUE_BINS) % HUE_BINS;
+      weight[bin] += strengths[k];
+      sumX[bin] += x;
+      sumY[bin] += y;
+    }
+    strengths.sort();
+    for (let k = samples - strongest; k < samples; k++) chroma[i] += strengths[k] / strongest;
+    let best = 0, most = -1;
+    for (let bin = 0; bin < HUE_BINS; bin++) {
+      const around = weight[bin] + (weight[(bin + 1) % HUE_BINS] + weight[(bin + HUE_BINS - 1) % HUE_BINS]) / 2;
+      if (around > most) { most = around; best = bin; }
+    }
+    const next = (best + 1) % HUE_BINS, last = (best + HUE_BINS - 1) % HUE_BINS;
     // Start the wheel at pink, so that reds stay together on one side.
-    hue[i] = (Math.atan2(y, x) / (2 * Math.PI) + 1.06) % 1;
+    hue[i] = (turn(sumX[best] + sumX[next] + sumX[last], sumY[best] + sumY[next] + sumY[last]) + 0.06) % 1;
   }
   return { hue, light, chroma };
 }

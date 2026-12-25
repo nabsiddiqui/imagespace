@@ -268,14 +268,14 @@ export class ImageCloud {
     if (ready) this.#scheduleStream();
   }
 
-  /* Mean color per image, read from the mip level where a tile is one texel. */
-  meanColors() {
+  /* The overview shrunk to `side` x `side` RGBA pixels per image, from its mip levels. */
+  colorSamples(side) {
     const { gl, overview: { columns, tile }, count } = this;
-    const rows = Math.ceil(count / columns);
-    const frame = makeFrame(gl, this.overviewTexture, Math.log2(tile));
-    const pixels = new Uint8Array(columns * rows * 4);
+    const width = columns * side, height = Math.ceil(count / columns) * side;
+    const frame = makeFrame(gl, this.overviewTexture, Math.log2(tile / side));
+    const pixels = new Uint8Array(width * height * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-    gl.readPixels(0, 0, columns, rows, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(frame);
     return pixels;

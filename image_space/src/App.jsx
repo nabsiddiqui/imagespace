@@ -4,7 +4,7 @@ import {
   atlasLevels, exportCsv, fetchJson, loadManifest, loadMetadata, loadNeighbors, loadOverview, loadPoints, overviewShape,
 } from './data.js';
 import {
-  NOISE_CLUSTER, appearance, applyFilters, arrange, colorKeys, findClusters, isMapView, mapOrder,
+  COLOR_SAMPLES, NOISE_CLUSTER, appearance, applyFilters, arrange, colorKeys, findClusters, isMapView, mapOrder,
 } from './layout.js';
 import { readHash, writeHash } from './permalink.js';
 import { DetailPanel } from './ui/DetailPanel.jsx';
@@ -80,7 +80,7 @@ export default function App() {
         setProgress(done);
       });
       if (cancelled) return;
-      Object.assign(points, colorKeys(cloud.meanColors(), points.count));
+      Object.assign(points, colorKeys(cloud.colorSamples(COLOR_SAMPLES), points.count, overview.columns));
 
       // Metadata and neighbors wait until the images are on screen.
       const metadata = await loadMetadata(points.count);
